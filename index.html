@@ -1354,7 +1354,8 @@ function surAppui(e){
   // chaque bouton s'activait deux fois. Le bouton des voix se coupait et se
   // rallumait aussitôt, ce qui donnait l'impression qu'il ne faisait rien.
   var quand = Date.now();
-  var cible = '';\n  for (var probe = n; probe && probe !== document.body; probe = probe.parentNode){ if (probe.id){ cible = probe.id; break; } }
+  var cible = '';
+  for (var probe = n; probe && probe !== document.body; probe = probe.parentNode){ if (probe.id){ cible = probe.id; break; } }
   if (cible && cible === dernierId && quand - dernierAppui < 400) return;
   if (cible){ dernierId = cible; dernierAppui = quand; noterAction('appui sur ' + cible); }
 
@@ -1521,7 +1522,8 @@ function traiterAppui(e, n){
       majPauseBtn();
       return;
     }
-    if (n.id === 'enfant' || n.id === 'enfantBtn'){\n      if (e.cancelable) e.preventDefault();
+    if (n.id === 'enfant' || n.id === 'enfantBtn'){
+      if (e.cancelable) e.preventDefault();
       try { sonBouton(); envoyerLEnfantSeul(); }
       catch (err){ montrerErreur('enfant : ' + (err && err.message ? err.message : err)); }
       return;
