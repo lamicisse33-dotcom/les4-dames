@@ -1303,7 +1303,7 @@ function dameSVG(i){
    ========================================================= */
 'use strict';
 
-var BUILD_TAG = 'LQD-v17.9';
+var BUILD_TAG = 'LQD-v18.0';
 document.getElementById('build').textContent = BUILD_TAG;
 var vIntro = document.getElementById('versionIntro');
 if (vIntro) vIntro.textContent = BUILD_TAG;
@@ -1638,7 +1638,9 @@ var CFG = {
   PAYE_BASE: 1.80,        // la paye de l'apprenti du mois 1 (inchangée : l'équilibre des prix en dépend)
   VELO_PRIX: 1000,       // prix fixe du vélo : accessible dès la deuxième semaine
   MOTO_FOIS: 0.80,        // la moto : 80 % d'une semaine de paye pleine
-  PENSION_PART: 0.50,     // la pension d'une Dame partie : 50 % d'une semaine de paye pleine du chantier\n  RETOUR_FOIS: 0.25,       // rappeler une Dame coûte un quart d'une semaine de revenu\n  FOYER_COEFF: 1.50,        // courses et repos : 1,5 seconde de revenu par passage
+  PENSION_PART: 0.50,     // la pension d'une Dame partie : 50 % d'une semaine de paye pleine du chantier
+  RETOUR_FOIS: 0.25,       // rappeler une Dame coûte un quart d'une semaine de revenu
+  FOYER_COEFF: 1.50,       // courses et repos : 1,5 seconde de revenu par passage
   MOIS_CHAMPION: 12,      // tenir un an = champion (Lamine, 22 nov.)
      // -15 % de paye par Dame absente (30 % à deux)
   DESEQUILIBRE_MONTEE: 2,     // la pénalité monte sur deux jours après le départ : le temps de se relever
