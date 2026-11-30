@@ -1303,7 +1303,7 @@ function dameSVG(i){
    ========================================================= */
 'use strict';
 
-var BUILD_TAG = 'LQD-v18.0';
+var BUILD_TAG = 'LQD-v19.0';
 document.getElementById('build').textContent = BUILD_TAG;
 var vIntro = document.getElementById('versionIntro');
 if (vIntro) vIntro.textContent = BUILD_TAG;
@@ -1641,6 +1641,8 @@ var CFG = {
   PENSION_PART: 0.50,     // la pension d'une Dame partie : 50 % d'une semaine de paye pleine du chantier
   RETOUR_FOIS: 0.25,       // rappeler une Dame coûte un quart d'une semaine de revenu
   FOYER_COEFF: 1.50,       // courses et repos : 1,5 seconde de revenu par passage
+  CONTRAT_DUREE: 30,       // durée d'un contrat spécial, en secondes de jeu
+  EVENEMENT_INTERVALLE: 75, // un événement important au maximum par semaine
   MOIS_CHAMPION: 12,      // tenir un an = champion (Lamine, 22 nov.)
      // -15 % de paye par Dame absente (30 % à deux)
   DESEQUILIBRE_MONTEE: 2,     // la pénalité monte sur deux jours après le départ : le temps de se relever
@@ -2213,6 +2215,7 @@ function nouvelEtat(){
     suivi:null, etoiles:{}, verdictNiveau:null,
     attente:0,
     enfant:null, coursesEnfant:0,
+    contrat:null, prochainContrat:20, prochainEvenement:45,
     ane:false, aneOffert:false, rappelAne:0,
     filsParti:false, arriere:0, mandatsEnvoyes:0, mandatsRates:0,
     moto:false, motoOfferte:false, dette:0,
@@ -4108,7 +4111,7 @@ function enfantSVG(){
 function faireVenirLEnfant(){
   if (S.enfant) return;
   S.enfant = { x:CENTRE.x, y:CENTRE.y, phase:'libre', route:null, etape:0,
-               cible:null, pause:0, objet:'' };
+               cible:null, pause:0, objet:'', niveau:0 };
   var e = document.createElement('div');
   e.className = 'enfant pos';
   e.id = 'enfant';
@@ -4219,7 +4222,8 @@ function majEnfant(dt){
       else { E.phase = 'libre'; E.route = null; majBoutonEnfant(); }
     } else {
       var ex = but.x - E.x, ey = but.y - E.y;
-      var pas = CFG.VITESSE * CFG.ENFANT_VITESSE * dt;
+      var niveauEnfant = Math.min(2, E.niveau || 0);
+      var pas = CFG.VITESSE * CFG.ENFANT_VITESSE * (1 + 0.15 * niveauEnfant) * dt;
       if (Math.abs(ex) > 0.18){ E.x += (ex > 0 ? pas : -pas);
         if ((ex > 0 && E.x > but.x) || (ex < 0 && E.x < but.x)) E.x = but.x; }
       else if (Math.abs(ey) > 0.18 * RATIO){ E.y += (ey > 0 ? pas*RATIO : -pas*RATIO);
@@ -4243,13 +4247,21 @@ function finirCourse(){
   var E = S.enfant;
   enfantEl.classList.remove('donne');
   if (E.iD >= 0 && !S.parties[E.iD]){
-    S.jauges[E.iD] = Math.min(CFG.MAX_JAUGE, S.jauges[E.iD] + (DAMES[E.iD].gain || CFG.GAIN_ACHAT) * CFG.ENFANT_RENDEMENT);
+    var niveauEnfantGain = Math.min(2, E.niveau || 0);
+    S.jauges[E.iD] = Math.min(CFG.MAX_JAUGE, S.jauges[E.iD] +
+      (DAMES[E.iD].gain || CFG.GAIN_ACHAT) * CFG.ENFANT_RENDEMENT * (1 + 0.10 * niveauEnfantGain));
     if (S.suivi) S.suivi.achats[E.iD] = (S.suivi.achats[E.iD] || 0) + 1;
     sonCaisse();
     parleDame(E.iD, 'Merci mon enfant.');
   }
   S.coursesEnfant++;
   if (S.suivi) S.suivi.courses++;
+  if (E.niveau < 2 && S.coursesEnfant >= (E.niveau + 1) * 3){
+    E.niveau++;
+    flash('Ton fils progresse : il est plus rapide et plus efficace.', 2800);
+    parler(E.niveau === 1 ? 'J’ai compris, papa.' : 'Je vais encore plus vite, papa.', VOIX_MODOU);
+    noter(S.jour, 'Le fils progresse au niveau ' + E.niveau + '.');
+  }
   E.phase = 'retour';
   E.route = trajetVers2(E.x, E.y, CENTRE.x, CENTRE.y);
   E.etape = 1;
@@ -5396,7 +5408,8 @@ function vivreDansLaZone(dt){
                            estConge(S.jour) ? CFG.PRIME_CONGE : 1);
       /* Le quartier parle : le patron paie moins bien un homme dont la
          maison se vide. -10 % par Dame absente. */
-      var paye = CFG.GAIN_CHANTIER * payeModou() * NIV().paye * rendT * bonus * prime * payeDesequilibre() * dt;
+      var cActif = contratActif();
+      var paye = CFG.GAIN_CHANTIER * payeModou() * NIV().paye * rendT * bonus * prime * payeDesequilibre() * (cActif ? cActif.bonus : 1) * dt;
       if (S.dette > 0){
         var retenue = Math.min(S.dette, paye * CFG.MOTO_RETENUE);
         S.dette -= retenue;
@@ -5423,7 +5436,11 @@ function vivreDansLaZone(dt){
       S.argent += paye;
       S.gagne += paye;
       if (S.suivi) S.suivi.gagne += paye;
-      S.force = Math.max(0, S.force - CFG.COUT_CHANTIER * dt);
+      S.force = Math.max(0, S.force - CFG.COUT_CHANTIER * (cActif ? cActif.fatigue : 1) * dt);
+      if (S.contrat && S.temps >= S.contrat.fin){
+        S.contrat = null;
+        flash('Le contrat est terminé. Retour au rythme normal.', 2200);
+      }
       tickPiece += dt;
       if (tickPiece > 0.5){ tickPiece = 0; sonPiece(); }
       tickSerie += dt;
@@ -5503,6 +5520,71 @@ function vivreDansLaZone(dt){
   return plusBasse;
 }
 
+/* ---------- CONTRATS ET ÉVÉNEMENTS ---------- */
+function contratActif(){
+  return S && S.contrat && S.contrat.fin > S.temps ? S.contrat : null;
+}
+function reprendreApresDecision(){
+  gamePaused = false;
+  last = 0;
+  majPauseBtn();
+}
+function proposerContrat(){
+  if (!S || !S.enCours || S.temps < (S.prochainContrat || 0) || S.chapitre || S.fete) return;
+  S.prochainContrat = S.temps + CFG.SEC_PAR_SEMAINE;
+  var avant = gamePaused;
+  gamePaused = true; majPauseBtn();
+  var rep = '';
+  try {
+    rep = window.prompt(
+      'Le patron propose un contrat. Choisis :\n' +
+      '1 — Urgent : +25 % de revenu, mais +25 % de fatigue pendant 30 s.\n' +
+      '2 — Normal : aucun bonus, aucun risque.\n' +
+      '3 — Soigné : +10 % de revenu, +5 % de fatigue pendant 30 s.',
+      '2'
+    ) || '2';
+  } catch (e) { rep = '2'; }
+  if (rep === '1') {
+    S.contrat = { nom:'urgent', bonus:1.25, fatigue:1.25, fin:S.temps + CFG.CONTRAT_DUREE };
+    flash('Contrat urgent accepté : paye +25 %, fatigue +25 %.', 3000);
+  } else if (rep === '3') {
+    S.contrat = { nom:'soigné', bonus:1.10, fatigue:1.05, fin:S.temps + CFG.CONTRAT_DUREE };
+    flash('Contrat soigné accepté : paye +10 %, fatigue +5 %.', 3000);
+  } else {
+    S.contrat = null;
+    flash('Contrat normal : aucun risque supplémentaire.', 2200);
+  }
+  if (!avant) reprendreApresDecision(); else majPauseBtn();
+}
+function declencherEvenement(){
+  if (!S || !S.enCours || S.temps < (S.prochainEvenement || 0) || S.chapitre || S.fete) return;
+  S.prochainEvenement = S.temps + CFG.EVENEMENT_INTERVALLE;
+  var avant = gamePaused;
+  gamePaused = true; majPauseBtn();
+  var rep = '';
+  try {
+    rep = window.prompt(
+      'Événement du quartier : une famille a besoin d’aide. Choisis :\n' +
+      '1 — Donner 200 F : +8 à toutes les jauges des Dames présentes.\n' +
+      '2 — Garder l’argent : Modou récupère 12 points de force.',
+      '2'
+    ) || '2';
+  } catch (e) { rep = '2'; }
+  if (rep === '1' && S.argent >= 200) {
+    S.argent -= 200;
+    for (var i=0;i<DAMES.length;i++) if (!S.parties[i]) S.jauges[i] = Math.min(CFG.MAX_JAUGE, S.jauges[i] + 8);
+    flash('Tu as aidé le quartier : les quatre maisons s’en souviennent.', 3000);
+    noter(S.jour, 'Aide au quartier : −200 F, jauges +8.');
+  } else if (rep === '1') {
+    S.force = Math.min(100, S.force + 12);
+    flash('Tu n’avais pas assez d’argent : le quartier te laisse souffler.', 2600);
+  } else {
+    S.force = Math.min(100, S.force + 12);
+    flash('Tu gardes l’argent et récupères 12 points de force.', 2600);
+    noter(S.jour, 'Événement refusé : récupération +12.');
+  }
+  if (!avant) reprendreApresDecision(); else majPauseBtn();
+}
 function tourDeBoucle(ts){
   if (!S || !S.enCours) return;
   if (gamePaused){ last = 0; return; }
@@ -5565,6 +5647,8 @@ function tourDeBoucle(ts){
   }
 
   S.temps += dt;
+  proposerContrat();
+  declencherEvenement();
 
   var jour = Math.floor(S.temps / CFG.SEC_PAR_JOUR) + 1;
   /* 22 nov. 2026 : le mois est tenu. On s'arrête, on fête, et le mois suivant
