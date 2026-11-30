@@ -208,7 +208,7 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
 .dame.parle .cri{opacity:1}
 
 /* ---- L'ENFANT ---- */
-.enfant{width:44px;height:60px;pointer-events:auto;cursor:pointer;
+.enfant{width:44px;height:60px;pointer-events:none;cursor:default;
   transform:translate(-50%,-94%) scaleY(1);
   filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .enfant.marche .ebuste{animation:enfMarche .4s ease-in-out infinite}
@@ -224,7 +224,7 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
 .enfant .edit{position:absolute;left:50%;top:-16px;transform:translateX(-50%);
   font-size:17px;pointer-events:none}
 
-#enfantBtn{position:fixed;right:100px;bottom:min(calc(222px + env(safe-area-inset-bottom)), calc(100vh - 112px));
+#enfantBtn{position:fixed;right:44px;bottom:min(calc(276px + env(safe-area-inset-bottom)), calc(100vh - 112px));
   z-index:42;display:none;align-items:center;justify-content:center;
   width:48px;height:48px;border-radius:50%;background:#5FD98A;overflow:visible;
   border:3px solid var(--trait);box-shadow:var(--ombre);cursor:pointer;padding:3px}
@@ -1303,7 +1303,7 @@ function dameSVG(i){
    ========================================================= */
 'use strict';
 
-var BUILD_TAG = 'LQD-v17.5';
+var BUILD_TAG = 'LQD-v17.6';
 document.getElementById('build').textContent = BUILD_TAG;
 var vIntro = document.getElementById('versionIntro');
 if (vIntro) vIntro.textContent = BUILD_TAG;
@@ -4270,6 +4270,8 @@ function majBoutonEnfant(){
   if (!S || !S.enfant){ b.className = ''; return; }
   var libre = S.enfant.phase === 'libre';
   b.className = 'on' + (libre ? ' pret' : ' occupe');
+  b.setAttribute('aria-label', libre ? 'Envoyer mon fils aider une Dame' : 'Mon fils est en course');
+  b.title = libre ? 'Envoyer mon fils' : 'Mon fils est en course';
   if (!b.querySelector('svg')) b.innerHTML = teteEnfantSVG() + '<i class="epuce"></i>';
   var puce = b.querySelector('.epuce');
   if (puce) puce.textContent = libre ? '' : '\u2026';
