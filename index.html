@@ -5321,7 +5321,7 @@ function deplacerModou(dt){
 /* tout ce qui se passe dans un lieu : entrer, acheter, payer, réparer.
    Isolé pour que ça marche aussi pendant l'attente d'un jour chômé. */
 function prixCoursesFoyer(){
-  return Math.round(2 * CFG.GAIN_CHANTIER * statutActuel().paye * NIV().paye * facteurPrix());   // une charge : elle suit les prix
+  return Math.round(CFG.FOYER_COEFF * CFG.GAIN_CHANTIER * statutActuel().paye * NIV().paye * facteurPrix());   // charge indexée sur le revenu courant
 }
 function contribuerAuFoyer(){
   if (S.force >= 100) return;
