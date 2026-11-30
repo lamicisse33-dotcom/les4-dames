@@ -1303,7 +1303,7 @@ function dameSVG(i){
    ========================================================= */
 'use strict';
 
-var BUILD_TAG = 'LQD-v17.6';
+var BUILD_TAG = 'LQD-v17.7';
 document.getElementById('build').textContent = BUILD_TAG;
 var vIntro = document.getElementById('versionIntro');
 if (vIntro) vIntro.textContent = BUILD_TAG;
@@ -1636,7 +1636,7 @@ var CFG = {
   /* ancien : 0,15 */   // +15 % d'usure par Dame absente (30 % à deux) — la montée sur deux jours rend ce taux tenable
   DESEQUILIBRE_PAYE: 0,     // 22 nov. 2026 : remplacée par la pension, visible, à chaque semaine
   PAYE_BASE: 1.80,        // la paye de l'apprenti du mois 1 (inchangée : l'équilibre des prix en dépend)
-  VELO_FOIS: 0.6,         // le vélo : 0,6 semaine de paye pleine — remboursé en 2 à 3 semaines de retenue
+  VELO_PRIX: 1000,       // prix fixe du vélo : accessible dès la deuxième semaine
   MOTO_FOIS: 1.0,         // la moto : une semaine de paye pleine
   PENSION_PART: 0.50,     // la pension d'une Dame partie : 50 % d'une semaine de paye pleine du chantier
   MOIS_CHAMPION: 12,      // tenir un an = champion (Lamine, 22 nov.)
@@ -4317,7 +4317,7 @@ function proposerLAne(delai){
    la retenue (un cinquième de la paye) le rembourse en deux à trois semaines. */
 function semaineDePaye(){ return CFG.GAIN_CHANTIER * payeModou() * NIV().paye * CFG.SEC_PAR_SEMAINE; }
 function arrondi100(x){ return Math.max(100, Math.round(x / 100) * 100); }
-function prixDuVelo(){ return arrondi100(CFG.VELO_FOIS * semaineDePaye()); }
+function prixDuVelo(){ return CFG.VELO_PRIX; }
 function prixDeLaMoto(){ return arrondi100(CFG.MOTO_FOIS * semaineDePaye()); }
 /* 22 nov. 2026, 18 h 13, Lamine : « tout se paye progressivement, suivant les
    possibilités » et « il faut un peu de stratégie sur les choix ». Le vélo et la
