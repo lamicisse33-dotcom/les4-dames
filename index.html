@@ -208,7 +208,7 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
 .dame.parle .cri{opacity:1}
 
 /* ---- L'ENFANT ---- */
-.enfant{width:44px;height:60px;pointer-events:none;
+.enfant{width:44px;height:60px;pointer-events:auto;cursor:pointer;
   transform:translate(-50%,-94%) scaleY(1);
   filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .enfant.marche .ebuste{animation:enfMarche .4s ease-in-out infinite}
@@ -1354,7 +1354,7 @@ function surAppui(e){
   // chaque bouton s'activait deux fois. Le bouton des voix se coupait et se
   // rallumait aussitôt, ce qui donnait l'impression qu'il ne faisait rien.
   var quand = Date.now();
-  var cible = n && n.id ? n.id : (n && n.parentNode && n.parentNode.id ? n.parentNode.id : '');
+  var cible = '';\n  for (var probe = n; probe && probe !== document.body; probe = probe.parentNode){ if (probe.id){ cible = probe.id; break; } }
   if (cible && cible === dernierId && quand - dernierAppui < 400) return;
   if (cible){ dernierId = cible; dernierAppui = quand; noterAction('appui sur ' + cible); }
 
@@ -1521,7 +1521,7 @@ function traiterAppui(e, n){
       majPauseBtn();
       return;
     }
-    if (n.id === 'enfantBtn'){
+    if (n.id === 'enfant' || n.id === 'enfantBtn'){\n      if (e.cancelable) e.preventDefault();
       try { sonBouton(); envoyerLEnfantSeul(); }
       catch (err){ montrerErreur('enfant : ' + (err && err.message ? err.message : err)); }
       return;
