@@ -225,7 +225,7 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
   font-size:17px;pointer-events:none}
 
 #enfantBtn{position:fixed;right:44px;bottom:min(calc(276px + env(safe-area-inset-bottom)), calc(100vh - 112px));
-  z-index:42;display:none;align-items:center;justify-content:center;
+  z-index:49;display:none;align-items:center;justify-content:center;touch-action:manipulation;transform:none!important;
   width:48px;height:48px;border-radius:50%;background:#5FD98A;overflow:visible;
   border:3px solid var(--trait);box-shadow:var(--ombre);cursor:pointer;padding:3px}
 #enfantBtn.on{display:flex}
@@ -233,10 +233,10 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
 #enfantBtn .epuce{position:absolute;right:-3px;top:-3px;font-size:13px;font-weight:900;
   color:var(--trait);font-style:normal;line-height:1}
 #enfantBtn.occupe{background:#D8D2C6;opacity:.75}
-#enfantBtn.pret{animation:enfPret 1.6s ease-in-out infinite}
+#enfantBtn.pret{animation:none;box-shadow:0 3px 0 var(--trait),0 0 0 3px rgba(95,217,138,.45)}
 @keyframes enfPret{0%,100%{box-shadow:0 3px 0 var(--trait)}
   50%{box-shadow:0 3px 0 var(--trait),0 0 0 5px rgba(95,217,138,.45)}}
-#enfantBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--trait)}
+#enfantBtn:active{transform:none;box-shadow:0 1px 0 var(--trait)}
 
 /* ---- MODOU ---- */
 #modou{width:94px;height:122px;transform:translate(-50%,-94%) scaleY(1);
@@ -1299,7 +1299,7 @@ function dameSVG(i){
    ========================================================= */
 'use strict';
 
-var BUILD_TAG = 'LQD-v19.0';
+var BUILD_TAG = 'LQD-v19.1';
 document.getElementById('build').textContent = BUILD_TAG;
 var vIntro = document.getElementById('versionIntro');
 if (vIntro) vIntro.textContent = BUILD_TAG;
@@ -1489,7 +1489,7 @@ function traiterAppui(e, n){
       try {
         if (typeof audioInit === 'function') audioInit();
         if (typeof sonBouton === 'function') sonBouton();
-        demarrer();
+        if(S&&S.niveauPerdu)reprendreLeMois();else demarrer();
       } catch (err) {
         montrerErreur('démarrage : ' + (err && err.message ? err.message : err));
       }
@@ -1626,8 +1626,8 @@ var CFG = {
      se rend au double du prix de la boutique, retenu sur la paye du chantier.
      Un crédit par mois, et le précédent doit être rendu. */
   CREDIT_JAUGE: 50,
-  CREDIT_FOIS: 2,
-  PRET_RETENUE: 0.20,
+  CREDIT_FOIS: 1.10,
+  PRET_RETENUE: 0.15,
   MOTO_VITESSE: 4.0,
   PRIME_CONGE: 2.0,      // un mois sur six, la paye est doublée (×4 faisait exploser la caisse : mesuré ×10 au jour 175)
   PRIX_GRADE: 0.6,       // les prix suivent le grade de Modou (paye^0,6) : la vie monte avec lui
@@ -1937,7 +1937,7 @@ function afficherAvantages(){
 }
 function prixRappel(){ return Math.max(CFG.RETOUR_MIN, Math.round(CFG.RETOUR_FOIS * semaineDePaye())); }
 function peutRappeler(i){
-  return !!S && S.enCours && !!DAMES[i] && S.parties[i] && !S.chapitre && S.sorties < CFG.SORTIES_FATALES;
+  return !!S && S.enCours && !!DAMES[i] && S.parties[i] && !S.chapitre ;
 }
 function majRappels(){
   if (!S) return;
@@ -4162,7 +4162,7 @@ function courseUrgente(){
 }
 
 function envoyerLEnfantSeul(){
-  if (!S || !S.enfant) return;
+  if (!S || !S.enCours || gamePaused || !S.enfant) return;
   if (S.enfant.phase !== 'libre'){
     flash('Il est d\u00e9j\u00e0 en course.', 1600);
     sonRefus();
@@ -4207,7 +4207,8 @@ function envoyerLEnfant(cle){
   E.objet  = L.objet;
   E.route  = trajetVers2(E.x, E.y, L.x, L.y);
   E.etape  = 1;
-  if (!E.route || E.route.length < 2){      // rien à parcourir : il est déjà sur place
+  if (!E.route){S.argent+=prix;E.phase='libre';E.cible=null;majBoutonEnfant();flash('Le trajet est bloqué.',1800);return;}
+  if (E.route.length < 2){      // rien à parcourir : il est déjà sur place
     E.phase = 'achat'; E.pause = 1.2;
     if (enfantEl) enfantEl.classList.add('donne');
   }
@@ -5078,15 +5079,10 @@ function faitPartir(i){
   S.ordreDepart.push(i);
   noter(S.jour, DAMES[i].nom + ' a quitt\u00e9 le cercle.', true);
   S.sortieVue = 1.6;
-  if (S.sorties >= CFG.SORTIES_FATALES){
-    flash('Trois Dames sont parties. Le domaine est vide.', 3000);
-    setTimeout(function(){ if (S.enCours) finir('abandon'); }, 1400);
-  } else {
     flash(DAMES[i].nom + ' est partie. Rappel sur sa case.', 4200);
     noter(S.jour, 'Avantage perdu : ' + AVANTAGES[i].texte + '.');
     direLeDesequilibre();
     fermerSonAllee(i);
-  }
 }
 
 /* La maison amputée, dite au joueur et écrite au journal. Un malus qu'on
@@ -5371,6 +5367,7 @@ function vivreDansLaZone(dt){
   if (z !== S.zone){
     if (z) sonEntree(); else sonSortie();
     S.zone = z;
+    S.cool = 0;
     if (z === 'CENTRE') contribuerAuFoyer();
   }
   if (S.cool > 0) S.cool -= dt;
@@ -5381,7 +5378,7 @@ function vivreDansLaZone(dt){
     if (gq) gq.classList.remove('ouvert','donne','refus');
     modouEl.classList.remove('dedans');
     S.scene = null;
-    S.cool = 0.4;
+    S.cool = 0;
   }
 
   if (S.zone === 'CENTRE'){
@@ -5438,7 +5435,7 @@ function vivreDansLaZone(dt){
           noter(S.jour, S.moto ? 'Moto rembours\u00e9e.' : 'V\u00e9lo rembours\u00e9.');
         }
       }
-      if ((S.pret || 0) > 0 && !(S.dette > 0)){     // une seule retenue à la fois : le vélo ou la moto d'abord
+      if ((S.pret || 0) > 0 && S.jour > (S.pretMois || 0) && !(S.dette > 0)){     // une seule retenue à la fois : le vélo ou la moto d'abord
         var rPret = Math.min(S.pret, paye * CFG.PRET_RETENUE);
         S.pret -= rPret;
         paye -= rPret;
@@ -5600,6 +5597,7 @@ function tourDeBoucle(ts){
   /* 22 nov. 2026 : le mois est tenu. On s'arrête, on fête, et le mois suivant
      ne commence qu'au bouton. */
   if (jour > S.jour && S.jour >= CFG.DEBUT_JOUR && S.moisCelebre !== S.jour){
+    if(damesAuFoyer()!==4){S.niveauPerdu=true;finir('niveau');return;}
     ouvrirLeMoisTenu();
     return;
   }
@@ -5799,12 +5797,12 @@ function finir(cause){
   monter(BUS_MUS, 0, 1.2);
   if (cause !== 'abandon') sonFin(moisDe(S.jour) >= 6);
 
-  var jours = moisDe(S.jour);   // des mois, depuis le 22 nov. 2026
+  var jours = Math.max(0,moisDe(S.jour)-(cause==='niveau'?1:0));   // des mois, depuis le 22 nov. 2026
   var titre = TITRES[0].t;
   for (var k=0;k<TITRES.length;k++){ if (jours >= TITRES[k].min) titre = TITRES[k].t; }
 
   var boitePortrait = document.getElementById('portrait');
-  if (cause === 'abandon'){
+  if (cause === 'abandon' || cause === 'niveau'){
     boitePortrait.innerHTML = visageEnPleurs();
     boitePortrait.classList.remove('hide');
     setTimeout(sonPleurs, 700);
@@ -5815,7 +5813,7 @@ function finir(cause){
 
   document.getElementById('eyebrowFin').textContent = 'Mois tenus';
   document.getElementById('score').textContent = jours;
-  document.getElementById('titre').textContent = titre;
+  document.getElementById('titre').textContent = cause==='niveau'?'Niveau perdu — '+damesAuFoyer()+'/4 Dames au foyer':titre;
 
   // le journal de la partie, jour par jour
   var html = '<div class="jrow entete"><span class="jj">JOUR</span><span class="jt">CE QUI S\u2019EST PASS\u00c9</span></div>';
@@ -5963,7 +5961,7 @@ var etapeBanniereEtat = null, etapeBanniereNumero = null, etapeBanniereTimer = n
 function afficherEtape(){
   var z = document.getElementById('etapeJeu');
   if (!z || !S) return;
-  var n = numeroEtape(S.jour), e = ETAPES[n - 1];
+  var n = moisDe(S.jour), e = null;
   // Une annonce brève au démarrage/reprise et au changement de niveau seulement.
   if (etapeBanniereEtat !== S || etapeBanniereNumero !== n){
     etapeBanniereEtat = S;
@@ -5979,10 +5977,8 @@ function afficherEtape(){
   var cle = n + ':' + S.jour;
   if (z.dataset.etape === cle) return;
   z.dataset.etape = cle;
-  document.getElementById('etapeTitre').textContent = nomEtape(n) + (e ? ' · ' + e.t : ' · Bats ton record');
-  document.getElementById('etapeObjectif').textContent = e
-    ? 'Objectif : tenir jusqu’à la fin du jour ' + n * JOURS_ETAPE + ' sans perdre trois Dames.'
-    : 'Tiens le plus longtemps possible.';
+  document.getElementById('etapeTitre').textContent = 'Niveau '+n+' · Mois '+n;
+  document.getElementById('etapeObjectif').textContent = 'Quatre Dames au foyer à la fin de la quatrième semaine.';
   document.getElementById('etapeConseil').textContent = e ? (e.s + (e.o ? ' \u2606 Objectif : ' + e.o + '.' : '')) : 'Les prix et les besoins continuent d’augmenter.';
   document.getElementById('etapeAvance').value = e ? (S.jour - 1) % JOURS_ETAPE : JOURS_ETAPE;
 }
@@ -6870,56 +6866,36 @@ function dameDeLaBoutique(cle){
   for (var i=0;i<DAMES.length;i++) if (DAMES[i].lieu === cle) return i;
   return -1;
 }
+function damePrioritaireCredit(){
+ if(!S)return -1;var i=-1,min=Infinity;
+ for(var j=0;j<DAMES.length;j++){if(S.exode[j]&&S.exode[j].retour)continue;var v=S.parties[j]?0:S.jauges[j];if(v<min){min=v;i=j;}}
+ return i;
+}
+function besoinCredit(i){return i<0?0:S.parties[i]?prixRappel():prixDuJour(DAMES[i].lieu);}
+function montantCredit(i){return Math.max(0,Math.ceil(besoinCredit(i)-S.argent));}
 function creditPossible(i){
-  return !!S && S.enCours && S.jour >= CFG.DEBUT_JOUR && i >= 0 && dameAuFoyer(i) &&
-         damesAuFoyer() <= 2 && (S.pret || 0) <= 0 && S.pretMois !== S.jour &&
-         S.jauges[i] < CFG.CREDIT_JAUGE;
+ return !!S&&S.enCours&&!gamePaused&&!S.chapitre&&semaineDuMois()===4&&i>=0&&i===damePrioritaireCredit()&&
+ (S.parties[i]||S.jauges[i]<25)&&!(S.pret>0)&&S.pretMois!==S.jour&&montantCredit(i)>0;
 }
-function creditIci(){
-  if (!S || !S.zone || !LIEUX[S.zone]) return -1;
-  var i = dameDeLaBoutique(S.zone);
-  return creditPossible(i) ? i : -1;
-}
-function prixDuCredit(i){ return Math.round(CFG.CREDIT_FOIS * prixDuJour(DAMES[i].lieu)); }
+function creditIci(){if(!S||S.zone!=='BANQUE')return -1;var i=damePrioritaireCredit();return creditPossible(i)?i:-1;}
+function prixDuCredit(i){return Math.ceil(montantCredit(i)*CFG.CREDIT_FOIS);}
 function majBoutonPret(){
-  if (!S) return;
-  var b = document.getElementById('btnCredit'), d = document.getElementById('btnPret');
-  var i = creditIci();
-  var sig = i + '|' + Math.ceil((S.pret || 0) / 50);
-  if (sig === signaturePret) return;
-  signaturePret = sig;
-  if (b){
-    if (i >= 0){
-      var v = VUE_LIEUX[DAMES[i].lieu].badge;
-      poserImage(b, [v[0], v[1] - 78]);
-      b.innerHTML = 'Prendre \u00e0 cr\u00e9dit<small>jauge \u00e0 moiti\u00e9 \u00b7 \u00e0 rendre ' + fmtF(prixDuCredit(i)) + '</small>';
-      b.hidden = false;
-    } else b.hidden = true;
-  }
-  if (d){
-    d.hidden = !((S.pret || 0) > 0);
-    d.disabled = true;
-    if (!d.hidden) d.innerHTML = 'Cr\u00e9dit \u00e0 rendre<small>reste ' + fmtF(Math.ceil(S.pret)) + '</small>';
-  }
+ if(!S)return;
+ var b=document.getElementById('btnCredit'),d=document.getElementById('btnPret'),i=creditIci(),sig=i+'|'+Math.ceil(S.pret||0)+'|'+montantCredit(i)+'|'+S.jour;
+ if(sig===signaturePret)return;signaturePret=sig;
+ if(b){if(i>=0){var v=VUE_LIEUX.BANQUE.badge;poserImage(b,[v[0],v[1]-78]);b.innerHTML='Prêt de secours<small>'+fmtF(montantCredit(i))+' · à rendre le mois suivant '+fmtF(prixDuCredit(i))+'</small>';b.hidden=false;}else b.hidden=true;}
+ if(d){d.hidden=!(S.pret>0);d.disabled=true;if(!d.hidden)d.innerHTML='Crédit '+(S.jour<=S.pretMois?'mois suivant':'à rendre')+'<small>'+fmtF(Math.ceil(S.pret))+'</small>';}
 }
-function fmtF(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + ' F'; }
+function fmtF(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' F';}
 function demanderUnPret(){
-  var i = creditIci();
-  if (i < 0){ flash('Pas de cr\u00e9dit possible ici.', 2000); return; }
-  var du = prixDuCredit(i);
-  S.jauges[i] = Math.max(S.jauges[i], CFG.CREDIT_JAUGE);
-  S.crise[i] = 0;
-  S.pret = du;
-  S.pretMois = S.jour;
-  if (S.exode[i] && !S.exode[i].retour) S.exode[i] = null;
-  sonCaisse();
-  flash('Pris \u00e0 cr\u00e9dit pour la ' + DAMES[i].nom + ' : sa jauge remonte \u00e0 moiti\u00e9. Tu rendras ' +
-        fmtF(du) + ', retenus sur ta paye.', 4000);
-  parler('Je te paierai le double, promis.', VOIX_MODOU);
-  noter(S.jour, 'Cr\u00e9dit \u00e0 la boutique pour la ' + DAMES[i].nom + ' : ' + fmtF(du) + ' \u00e0 rendre.');
-  signaturePret = '';
-  majBoutonPret();
-  sauvegarder();
+ var i=creditIci();if(i<0)return;
+ var montant=montantCredit(i),du=prixDuCredit(i),prix=besoinCredit(i);
+ S.argent+=montant;S.pret=du;S.pretMois=S.jour;
+ if(S.parties[i])faireRevenir(i,prix);
+ else {S.argent-=prix;S.jauges[i]=Math.max(S.jauges[i],CFG.CREDIT_JAUGE);S.crise[i]=0;}
+ sonCaisse();flash('Secours pour '+DAMES[i].nom+' : '+fmtF(montant)+'. Remboursement le mois suivant.',4000);
+ noter(S.jour,'Prêt de secours : '+fmtF(du)+' à rendre au prochain mois.');
+ signaturePret='';majBoutonPret();sauvegarder();
 }
 function reconstruireLaScene(){
   construire();
