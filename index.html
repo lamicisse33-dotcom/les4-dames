@@ -976,6 +976,11 @@ body.playing #etapeJeu.visible{display:block}
 #chantierDepart{position:fixed;z-index:47;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);background:#173b25;color:#fff7d2;border:2px solid #ffe06a;border-radius:14px;padding:8px 14px;font:800 14px var(--ui);text-align:center;max-width:75vw;pointer-events:none;box-shadow:0 3px 12px #0005}
 #chantierDepart[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.zone.chantier-depart,.badge.chantier-depart{animation:none}}
+#lampes{visibility:hidden;transition:none}
+#lampes.allumees{visibility:visible}
+#astreCycle{display:inline-block}
+#reposNuit{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:39;pointer-events:none;background:#14263e;color:#fff5cf;border:1px solid #e7c978;border-radius:12px;padding:6px 12px;text-align:center;font:700 13px var(--ui);max-width:65vw}
+#reposNuit[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -990,7 +995,7 @@ body.playing #etapeJeu.visible{display:block}
   <div id="droite">
     <button id="menuBtn">⌂</button>
     <div id="sous"><span class="pic">&#128176;</span><span id="sousVal">0</span></div>
-    <div id="jourBox"><small>MOIS</small><div id="jour">1</div><b id="nomJour">Janvier</b></div>
+    <div id="jourBox"><span id="astreCycle" aria-label="Jour" style="font-size:20px;line-height:1">☀️</span><small>MOIS</small><div id="jour">1</div><b id="nomJour">Janvier</b></div>
     <div id="semaineBox"><small>SEMAINES</small><div id="semaineNum">0</div><b>tenues sur 4</b></div>
   </div>
 </div>
@@ -1004,7 +1009,7 @@ body.playing #etapeJeu.visible{display:block}
   <div id="etapeObjectif"></div><div id="etapeConseil"></div>
   <div id="avantagesJeu" aria-label="Avantages des quatre Dames"></div>
 </details>
-<div id="force"><span class="pic">&#128170;</span><span class="bar"><i id="forceFill"></i></span></div>
+<div id="reposNuit" role="status" hidden></div><div id="force"><span class="pic">&#128170;</span><span class="bar"><i id="forceFill"></i></span></div>
 
 <button id="camBtn">⊕</button>
 <button id="sonBtn">♪</button>
@@ -1299,7 +1304,7 @@ function dameSVG(i){
    ========================================================= */
 'use strict';
 
-var BUILD_TAG = 'LQD-v19.2';
+var BUILD_TAG = 'LQD-v19.3';
 document.getElementById('build').textContent = BUILD_TAG;
 var vIntro = document.getElementById('versionIntro');
 if (vIntro) vIntro.textContent = BUILD_TAG;
@@ -1347,6 +1352,7 @@ var attenteChantier = false, pauseExterne = 0;
 function majPauseBtn(){
   if (S){ afficherEtape(); afficherAvantages(); }
   var actif = !!(S && S.enCours), guide = actif && gamePaused && attenteChantier;
+  var repos=document.getElementById('reposNuit');if(repos&&gamePaused)repos.hidden=true;
   var btn = document.getElementById('pauseBtn');
   if (btn){btn.classList.toggle('en-jeu', actif&&!gamePaused);btn.classList.toggle('en-pause', gamePaused);btn.textContent='⏸';btn.setAttribute('aria-label','Mettre le jeu en pause');}
   var h=document.getElementById('chantierDepart');
@@ -1566,11 +1572,13 @@ var CFG = {
   SEC_PAR_JOUR: 300,      // 22 nov. 2026 : un mois dure cinq minutes
   SEC_PAR_SEMAINE: 75,
   REBOURS: 10,            // la veille de la fin du mois (300 s / 30 jours)    // quatre semaines par mois : le rythme de l'argent et de la difficulté
-  SEC_PAR_CYCLE: 13,      // à l'intérieur du mois, le chantier ouvre 8 s et ferme 5 s, comme avant
-  PART_JOUR: 0.62,
+  SEC_PAR_CYCLE: 15,      // à l'intérieur du mois, le chantier ouvre 8 s et ferme 5 s, comme avant
+  PART_JOUR: 8/15,
   TRANSITION: 0.09,       // douceur de l'aube et du crépuscule
-  NUIT_USURE: 0.60,       // la nuit, les Dames dorment : elles s'usent moins
-  NUIT_SOUFFLE: 1.45,     // et Modou récupère mieux au foyer
+  NUIT_USURE: 0.40,       // la nuit, les Dames dorment : elles s'usent moins
+  NUIT_SOUFFLE: 1.80,
+  NUIT_FAMILLE_DUREE: 3,
+  NUIT_FAMILLE_GAIN: 3,     // et Modou récupère mieux au foyer
 
   ARGENT_DEPART: 510,
   GAIN_CHANTIER: 51,      // francs par seconde de travail
@@ -2236,7 +2244,7 @@ function nouvelEtat(){
     saisonPluies:false, pluie:0, prochaineAverse:0, toitRepare:false, toitPropose:false,
     vacances:false, vacancesFin:0,
     auto:null,
-    nuit:0, etaitNuit:false,
+    nuit:0, etaitNuit:false, reposNuit:0, bonusNuitDonne:false,
     journal:[],
     record:0,
     foyer:true,          // Modou sort du foyer : il peut faire une course
@@ -2271,6 +2279,24 @@ function calculerNuit(){
   return n;
 }
 
+/* Éclairage et activité familiale nocturnes : aucun dialogue bloquant. */
+function afficherCycleNuit(){
+ var nuit=S.nuit>0.5,astre=document.getElementById('astreCycle'),lampes=document.getElementById('lampes');
+ if(astre){astre.textContent=nuit?'🌙':'☀️';astre.setAttribute('aria-label',nuit?'Nuit':'Jour');}
+ if(voileNuit)voileNuit.style.opacity=(0.75*S.nuit).toFixed(3);
+ if(voileCrep)voileCrep.style.opacity=(0.5*Math.sin(Math.PI*S.nuit)).toFixed(3);
+ if(lampes){lampes.classList.toggle('allumees',nuit);lampes.style.opacity=nuit?'1':'0';}
+ var h=document.getElementById('reposNuit');if(h){h.hidden=!nuit||!S.enCours||gamePaused;h.textContent=S.zone==='CENTRE'?(S.bonusNuitDonne?'🌙 Repos familial accompli':'🌙 Repos au foyer · '+Math.min(3,Math.floor(S.reposNuit||0))+'/3 s'):'🌙 Chantier fermé · retourne au foyer pour récupérer';}
+}
+function reposFamilial(dt){
+ if(S.nuit<=0.5||S.zone!=='CENTRE'){S.reposNuit=0;return;}
+ if(S.bonusNuitDonne)return;
+ S.reposNuit=(S.reposNuit||0)+dt;
+ if(S.reposNuit<CFG.NUIT_FAMILLE_DUREE)return;
+ S.bonusNuitDonne=true;
+ for(var i=0;i<DAMES.length;i++)if(dameAuFoyer(i))S.jauges[i]=Math.min(CFG.MAX_JAUGE,S.jauges[i]+CFG.NUIT_FAMILLE_GAIN);
+ sonFoyer();flash('Repos familial : +3 aux jauges des Dames présentes.',2400);
+}
 /* ---------- PRIX DU JOUR ---------- */
 function palierActuel(jour){
   return Math.floor((jour || S.jour) / CFG.PALIER_JOURS);
@@ -5131,6 +5157,7 @@ function fermerSonAllee(i){
 
 /* ---------- RENDU ---------- */
 function rendre(){
+  afficherCycleNuit();
   appliquerFermetures();
   for (var i=0;i<DAMES.length;i++){
     if (S.parties[i]) continue;
@@ -5392,6 +5419,7 @@ function vivreDansLaZone(dt){
       tickSouffle += dt;
       if (tickSouffle > 0.9){ tickSouffle = 0; sonSouffle(); }
     }
+    reposFamilial(dt);
     var bonusNuit = 1 + (CFG.NUIT_SOUFFLE - 1) * S.nuit;
     var fuite = (S.pluie > 0 && !S.toitRepare) ? CFG.FOYER_FUITE : 1;
     S.force = Math.min(100, S.force + CFG.SOUFFLE_PAR_SEC * soutienSante() * bonusNuit * fuite * dt);
@@ -5400,6 +5428,7 @@ function vivreDansLaZone(dt){
       sonFoyer();
     }
   } else if (S.zone === 'CHANTIER'){
+    S.reposNuit=0;
     if (S.saisonPluies && !S.toitRepare) reparerLeToit();
     if (estNuit){
       S.serie = 0;
@@ -5690,13 +5719,11 @@ function tourDeBoucle(ts){
   var estNuit = S.nuit > 0.5;
   if (estNuit !== S.etaitNuit){
     S.etaitNuit = estNuit;
-    if (estNuit){ note(220,0.8,'sine',0.2,0,BUS_EFF,165); flash('Chantier fermé.', 2000); }
+    S.reposNuit=0; S.bonusNuitDonne=false;
+    if (estNuit){ note(220,0.8,'sine',0.2,0,BUS_EFF,165); flash('La nuit tombe. Retourne au foyer pour reprendre des forces.', 2400); }
     else { note(392,0.7,'sine',0.2,0,BUS_EFF,523); flash('Chantier ouvert.', 2000); }
   }
-  if (voileNuit) voileNuit.style.opacity = (0.62 * S.nuit).toFixed(3);
-  if (voileCrep) voileCrep.style.opacity = (0.5 * Math.sin(Math.PI * S.nuit)).toFixed(3);
-  var lampes = document.getElementById('lampes');
-  if (lampes) lampes.style.opacity = S.nuit.toFixed(3);
+  afficherCycleNuit();
 
   // L'étau ne se desserre jamais tout à fait : passé le palier, la pression
   // continue de monter, dix fois plus lentement. Le record finit par tomber.
@@ -5725,6 +5752,7 @@ function tourDeBoucle(ts){
   // déplacement
   deplacerModou(dt);
 
+  if(S.zone!=='CENTRE')S.reposNuit=0;
   var plusBasse = vivreDansLaZone(dt);
 
   /* 22 nov. 2026 : la tension monte avec le mois qui avance, avec les mois tenus,
