@@ -407,13 +407,7 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
   border:3px solid var(--trait);box-shadow:var(--ombre);font-family:var(--ui);
   font-size:16px;font-weight:900;line-height:1;color:var(--trait);cursor:pointer;display:none}
 #pauseBtn.en-jeu{display:block}
-#pauseBtn.en-pause{
-  background:transparent;
-  border-color:rgba(226,232,220,.58);
-  color:rgba(226,232,220,.78);
-  box-shadow:none;
-  animation:signalPlay 1.2s ease-in-out infinite;
-}
+#pauseBtn.en-pause{display:none}
 #pauseBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--trait)}
 /* ---- INTÉRIEUR DES BÂTIMENTS ---- */
 .vignette{width:186px;height:120px;z-index:26;pointer-events:none;
@@ -549,13 +543,7 @@ html,body{height:100%;overflow:hidden;background:#1B2A1B;font-family:var(--ui);c
   border:3px solid var(--trait);box-shadow:var(--ombre);font-family:var(--ui);
   font-size:16px;font-weight:900;line-height:1;color:var(--trait);cursor:pointer;display:none}
 #pauseBtn.en-jeu{display:block}
-#pauseBtn.en-pause{
-  background:transparent;
-  border-color:rgba(226,232,220,.58);
-  color:rgba(226,232,220,.78);
-  box-shadow:none;
-  animation:signalPlay 1.2s ease-in-out infinite;
-}
+#pauseBtn.en-pause{display:none}
 #pauseBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--trait)}
 
 
@@ -981,6 +969,13 @@ body.playing #etapeJeu.visible{display:block}
 #choixDifficulte #niveaux{flex-direction:column;width:min(320px,100%);gap:12px}
 #choixDifficulte .niveauBtn{min-height:52px;font-size:14px}
 #choixDifficulte #niveauDit{color:#d8dfcf}
+/* Le chantier est le seul bouton de départ/reprise. */
+.zone.chantier-depart{opacity:1!important;border:3px solid #ffe06a!important;background:rgba(255,197,61,.18)!important;animation:appelZone 1s ease-in-out infinite;z-index:29;pointer-events:none}
+.badge.chantier-depart{opacity:1!important;outline:3px solid #ffe06a;box-shadow:0 0 18px #ffcf54;animation:appelZone 1s ease-in-out infinite}
+.badge.chantier-depart .txt{max-width:140px!important;opacity:1!important;margin:0!important}
+#chantierDepart{position:fixed;z-index:47;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);background:#173b25;color:#fff7d2;border:2px solid #ffe06a;border-radius:14px;padding:8px 14px;font:800 14px var(--ui);text-align:center;max-width:75vw;pointer-events:none;box-shadow:0 3px 12px #0005}
+#chantierDepart[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.zone.chantier-depart,.badge.chantier-depart{animation:none}}
 </style>
 </head>
 <body>
@@ -1014,7 +1009,8 @@ body.playing #etapeJeu.visible{display:block}
 <button id="camBtn">⊕</button>
 <button id="sonBtn">♪</button>
 <button id="voixBtn">🗣</button>
-<button id="pauseBtn" aria-label="Pause / Démarrer"></button>
+<button id="pauseBtn" aria-label="Mettre le jeu en pause">⏸</button>
+<div id="chantierDepart" role="status" hidden>Appuie sur le chantier pour démarrer</div>
 <button id="enfantBtn"></button>
 
 <div id="stick"><div id="knob"></div></div>
@@ -1346,18 +1342,39 @@ window.addEventListener('unhandledrejection', function(e){
    Ainsi ils marchent même si une erreur survient plus bas dans le script. ---------- */
 var dernierAppui = 0, dernierId = '';
 var gamePaused = false;
+var attenteChantier = false, pauseExterne = 0;
 
 function majPauseBtn(){
   if (S){ afficherEtape(); afficherAvantages(); }
+  var actif = !!(S && S.enCours), guide = actif && gamePaused && attenteChantier;
   var btn = document.getElementById('pauseBtn');
-  if (!btn) return;
-  var actif = S && S.enCours;
-  if (!actif){ btn.classList.remove('en-jeu'); btn.classList.remove('en-pause'); return; }
-  btn.classList.add('en-jeu');
-  btn.textContent = gamePaused ? '▶' : '⏸';
-  btn.setAttribute('aria-label', gamePaused ? 'Démarrer ou reprendre le jeu' : 'Mettre le jeu en pause');
-  if (gamePaused){ btn.classList.add('en-pause'); }
-  else { btn.classList.remove('en-pause'); }
+  if (btn){btn.classList.toggle('en-jeu', actif&&!gamePaused);btn.classList.toggle('en-pause', gamePaused);btn.textContent='⏸';btn.setAttribute('aria-label','Mettre le jeu en pause');}
+  var h=document.getElementById('chantierDepart');
+  if(h){h.hidden=!guide;h.textContent='Appuie sur le chantier pour démarrer ou reprendre';}
+  if(typeof zonesEl!=='undefined'&&zonesEl&&zonesEl.CHANTIER)zonesEl.CHANTIER.classList.toggle('chantier-depart',guide);
+  if(typeof badgesEl!=='undefined'&&badgesEl&&badgesEl.CHANTIER)badgesEl.CHANTIER.classList.toggle('chantier-depart',guide);
+  if(guide&&typeof CAM!=='undefined'&&BW){var v=vue(CHANTIER.x,CHANTIER.y);CAM.x=CAM.tx=v.x;CAM.y=CAM.ty=v.y;CAM.z=CAM.tz=couvrir();appliquerCamera();}
+}
+function mettreEnPauseChantier(){
+  if(!S||!S.enCours)return;
+  pauseExterne++;gamePaused=true;attenteChantier=true;last=0;
+  TOUCHES={};joyFin();DOIGT.actif=false;DOIGT.dx=0;DOIGT.dy=0;DOIGT.id=null;flottant.classList.remove('on');
+  couperLaParole();couperLeDialogue();majPauseBtn();sauvegarder();
+}
+function pointDansChantier(sx,sy){
+  var b=badgesEl.CHANTIER,z=zonesEl.CHANTIER;
+  function dedans(el){if(!el)return false;var r=el.getBoundingClientRect();return r.width>0&&sx>=r.left-8&&sx<=r.right+8&&sy>=r.top-8&&sy<=r.bottom+8;}
+  if(dedans(b)||dedans(z))return true;
+  var p=ecranVersPlateau(sx,sy);if(!p)return false;
+  var v=vue(p.x,p.y),box=VUE_LIEUX.CHANTIER.boite;
+  return v.x*DECOR.W/100>=box[0]&&v.x*DECOR.W/100<=box[2]&&v.y*DECOR.H/100>=box[1]&&v.y*DECOR.H/100<=box[3];
+}
+function reprendreAuChantier(){
+  if(!S||!S.enCours||!gamePaused||!attenteChantier||document.hidden)return;
+  gamePaused=false;attenteChantier=false;last=0;
+  var route=trajetVers(CHANTIER.x,CHANTIER.y);
+  if(route&&route.length>=2){S.auto={pts:route,i:1};var fin=route[route.length-1];if(cibleEl){poser(cibleEl,fin.x,fin.y);cibleEl.classList.add('on');}sonCible();}
+  majPauseBtn();
 }
 function surAppui(e){
   var n = e.target;
@@ -1529,9 +1546,7 @@ function traiterAppui(e, n){
     if (n.id === 'pauseBtn'){
       if (e.cancelable) e.preventDefault();
       if (!S || !S.enCours) return;
-      gamePaused = !gamePaused;
-      if (gamePaused) last = 0;
-      majPauseBtn();
+      if (!gamePaused) mettreEnPauseChantier();
       return;
     }
     if (n.id === 'enfant' || n.id === 'enfantBtn'){
@@ -1641,7 +1656,6 @@ var CFG = {
   PENSION_PART: 0.50,     // la pension d'une Dame partie : 50 % d'une semaine de paye pleine du chantier
   RETOUR_FOIS: 0.25,       // rappeler une Dame coûte un quart d'une semaine de revenu
   FOYER_COEFF: 1.50,       // courses et repos : 1,5 seconde de revenu par passage
-  CONTRAT_DUREE: 30,       // durée d'un contrat spécial, en secondes de jeu
   EVENEMENT_INTERVALLE: 75, // un événement important au maximum par semaine
   MOIS_CHAMPION: 12,      // tenir un an = champion (Lamine, 22 nov.)
      // -15 % de paye par Dame absente (30 % à deux)
@@ -1941,7 +1955,7 @@ function demanderRappel(i){
   if (!peutRappeler(i)) return false;
   var prix = prixRappel();
   if (S.argent < prix){ flash('Il faut au moins ' + CFG.RETOUR_MIN + ' F pour rappeler une Dame.', 3000); return false; }
-  var pauseAvant = gamePaused, partie = S;
+  var pauseAvant = gamePaused, partie = S, versionPause = pauseExterne;
   gamePaused = true;
   majPauseBtn();
   couperLaParole();
@@ -1950,7 +1964,7 @@ function demanderRappel(i){
       'Il te restera ' + Math.floor(S.argent - prix) + ' F.\n\n' + AVANTAGES[i].texte + ' à son arrivée au foyer.');
     return oui && S === partie ? faireRevenir(i, prix) : false;
   } finally {
-    gamePaused = pauseAvant;
+    gamePaused = pauseAvant || versionPause !== pauseExterne;
     last = 0;
     majPauseBtn();
   }
@@ -2215,7 +2229,7 @@ function nouvelEtat(){
     suivi:null, etoiles:{}, verdictNiveau:null,
     attente:0,
     enfant:null, coursesEnfant:0,
-    contrat:null, prochainContrat:20, prochainEvenement:45,
+    prochainEvenement:45,
     ane:false, aneOffert:false, rappelAne:0,
     filsParti:false, arriere:0, mandatsEnvoyes:0, mandatsRates:0,
     moto:false, motoOfferte:false, dette:0,
@@ -3723,6 +3737,7 @@ var JOY = { actif:false, dx:0, dy:0, id:null, cx:0, cy:0, r:52 };
 var stick = document.getElementById('stick');
 var knob = document.getElementById('knob');
 function joyDebut(e){
+  if(gamePaused)return;
   var t = e.changedTouches ? e.changedTouches[0] : e;
   var r = stick.getBoundingClientRect();
   JOY.actif = true;
@@ -3782,6 +3797,7 @@ function doigtDebut(e){
   if (!S || !S.enCours) return;
   var t = e.changedTouches ? e.changedTouches[0] : e;
   if (surLesCommandes(e.target)) return;
+  if(gamePaused){if(attenteChantier&&pointDansChantier(t.clientX,t.clientY))reprendreAuChantier();if(e.cancelable)e.preventDefault();return;}
   DOIGT.actif = true;
   DOIGT.id = (t.identifier !== undefined) ? t.identifier : 'souris';
   DOIGT.ox = t.clientX; DOIGT.oy = t.clientY;
@@ -3844,6 +3860,7 @@ function allerLaBas(sx, sy){
   catch (err){ montrerErreur('destination : ' + (err && err.message ? err.message : err)); }
 }
 function allerLaBasInterne(sx, sy){
+  if(gamePaused)return;
   var p = ecranVersPlateau(sx, sy);
   if (!p) return;
   if (!p) return;
@@ -5408,8 +5425,7 @@ function vivreDansLaZone(dt){
                            estConge(S.jour) ? CFG.PRIME_CONGE : 1);
       /* Le quartier parle : le patron paie moins bien un homme dont la
          maison se vide. -10 % par Dame absente. */
-      var cActif = contratActif();
-      var paye = CFG.GAIN_CHANTIER * payeModou() * NIV().paye * rendT * bonus * prime * payeDesequilibre() * (cActif ? cActif.bonus : 1) * dt;
+      var paye = CFG.GAIN_CHANTIER * payeModou() * NIV().paye * rendT * bonus * prime * payeDesequilibre() * dt;
       if (S.dette > 0){
         var retenue = Math.min(S.dette, paye * CFG.MOTO_RETENUE);
         S.dette -= retenue;
@@ -5436,11 +5452,7 @@ function vivreDansLaZone(dt){
       S.argent += paye;
       S.gagne += paye;
       if (S.suivi) S.suivi.gagne += paye;
-      S.force = Math.max(0, S.force - CFG.COUT_CHANTIER * (cActif ? cActif.fatigue : 1) * dt);
-      if (S.contrat && S.temps >= S.contrat.fin){
-        S.contrat = null;
-        flash('Le contrat est terminé. Retour au rythme normal.', 2200);
-      }
+      S.force = Math.max(0, S.force - CFG.COUT_CHANTIER * dt);
       tickPiece += dt;
       if (tickPiece > 0.5){ tickPiece = 0; sonPiece(); }
       tickSerie += dt;
@@ -5521,40 +5533,11 @@ function vivreDansLaZone(dt){
 }
 
 /* ---------- CONTRATS ET ÉVÉNEMENTS ---------- */
-function contratActif(){
-  return S && S.contrat && S.contrat.fin > S.temps ? S.contrat : null;
-}
 function reprendreApresDecision(){
+  if(attenteChantier)return;
   gamePaused = false;
   last = 0;
   majPauseBtn();
-}
-function proposerContrat(){
-  if (!S || !S.enCours || S.temps < (S.prochainContrat || 0) || S.chapitre || S.fete) return;
-  S.prochainContrat = S.temps + CFG.SEC_PAR_SEMAINE;
-  var avant = gamePaused;
-  gamePaused = true; majPauseBtn();
-  var rep = '';
-  try {
-    rep = window.prompt(
-      'Le patron propose un contrat. Choisis :\n' +
-      '1 — Urgent : +25 % de revenu, mais +25 % de fatigue pendant 30 s.\n' +
-      '2 — Normal : aucun bonus, aucun risque.\n' +
-      '3 — Soigné : +10 % de revenu, +5 % de fatigue pendant 30 s.',
-      '2'
-    ) || '2';
-  } catch (e) { rep = '2'; }
-  if (rep === '1') {
-    S.contrat = { nom:'urgent', bonus:1.25, fatigue:1.25, fin:S.temps + CFG.CONTRAT_DUREE };
-    flash('Contrat urgent accepté : paye +25 %, fatigue +25 %.', 3000);
-  } else if (rep === '3') {
-    S.contrat = { nom:'soigné', bonus:1.10, fatigue:1.05, fin:S.temps + CFG.CONTRAT_DUREE };
-    flash('Contrat soigné accepté : paye +10 %, fatigue +5 %.', 3000);
-  } else {
-    S.contrat = null;
-    flash('Contrat normal : aucun risque supplémentaire.', 2200);
-  }
-  if (!avant) reprendreApresDecision(); else majPauseBtn();
 }
 function declencherEvenement(){
   if (!S || !S.enCours || S.temps < (S.prochainEvenement || 0) || S.chapitre || S.fete) return;
@@ -5587,7 +5570,7 @@ function declencherEvenement(){
 }
 function tourDeBoucle(ts){
   if (!S || !S.enCours) return;
-  if (gamePaused){ last = 0; return; }
+  if (gamePaused || document.hidden){ last = 0; return; }
   noterAction('boucle de jeu');
   if (!last) last = ts;
   var dt = Math.min(0.05, (ts - last)/1000);
@@ -5647,7 +5630,6 @@ function tourDeBoucle(ts){
   }
 
   S.temps += dt;
-  proposerContrat();
   declencherEvenement();
 
   var jour = Math.floor(S.temps / CFG.SEC_PAR_JOUR) + 1;
@@ -6820,6 +6802,7 @@ function appliquerLaProgression(pr){
   if (S.moto) S.dette = 0;
 }
 function migrerSauvegarde(d){
+  delete d.contrat; delete d.prochainContrat;
   if (typeof d.etapesTerminees !== 'number') d.etapesTerminees = etapesAcquises(d.jour);
   if (!d.suivi) d.suivi = nouveauSuivi();
   if (!d.etoiles) d.etoiles = {};
@@ -7035,7 +7018,7 @@ function reprendreLaPartie(){
   CAM.tx = CAM.x; CAM.ty = CAM.y; CAM.tz = CFG.Z_LIBRE;
 
   S.enCours = true;
-  gamePaused = true;
+  gamePaused = true; attenteChantier = true;
   last = 0;
   document.body.classList.add('playing');
   document.getElementById('scrIntro').classList.add('hide');
@@ -7050,11 +7033,11 @@ function reprendreLaPartie(){
 /* on sauvegarde à chaque interruption possible */
 function armerLaSauvegarde(){
   document.addEventListener('visibilitychange', function(){
-    if (document.hidden){ sauvegarder(); couperLaParole(); fermerSession(); }
+    if (document.hidden){ mettreEnPauseChantier(); sauvegarder(); couperLaParole(); fermerSession(); }
     else { debutSession = Date.now(); }
   });
-  window.addEventListener('pagehide', function(){ sauvegarder(); fermerSession(); });
-  window.addEventListener('blur', sauvegarder);
+  window.addEventListener('pagehide', function(){ mettreEnPauseChantier(); sauvegarder(); fermerSession(); });
+  window.addEventListener('blur', function(){ mettreEnPauseChantier(); sauvegarder(); });
   window.addEventListener('beforeunload', sauvegarder);
 }
 armerLaSauvegarde();
@@ -7377,7 +7360,7 @@ function demarrerA(pr){
   }
   redimensionner();
   S.enCours = true;
-  gamePaused = true;
+  gamePaused = true; attenteChantier = true;
   last = 0;
   document.body.classList.add('playing');
   document.getElementById('scrIntro').classList.add('hide');
@@ -7425,7 +7408,7 @@ function demarrer(){
   }
   redimensionner();
   S.enCours = true;
-  gamePaused = true;
+  gamePaused = true; attenteChantier = true;
   last = 0;
   if (AC){ MUS.depart = AC.currentTime + 0.2; MUS.pas = 0; MUS.tension = 0; MUS.fete = 0;
            monter(BUS_MUS, SON_ON ? 0.15 : 0, 2.0); }
