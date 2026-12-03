@@ -5289,6 +5289,14 @@ function boucle(ts){
 }
 /* le déplacement de Modou, isolé : il sert aussi pendant l'attente du jour chômé */
 function deplacerModou(dt){
+  // Le foyer est le centre exact des quatre lits ; aucun déplacement n'est permis la nuit.
+  if (S.nuit > 0.5){
+    S.auto = null;
+    S.modou.x = PLAN.C.x / 14;
+    S.modou.y = PLAN.C.y / 8;
+    S.modou.marche = false;
+    return;
+  }
   var kb = clavier();
   var vx, vy, butAuto = null;
   if (kb){ vx = kb.x; vy = kb.y; stopperAuto(); }
@@ -5697,7 +5705,13 @@ function tourDeBoucle(ts){
   var estNuit = S.nuit > 0.5;
   if (estNuit !== S.etaitNuit){
     S.etaitNuit = estNuit;
-    if (estNuit){ note(220,0.8,'sine',0.2,0,BUS_EFF,165); flash('Chantier fermé.', 2000); }
+    if (estNuit){
+      // À la tombée de la nuit, Modou rentre au centre des quatre lits et y reste jusqu'à l'aube.
+      S.auto = null;
+      S.modou.x = PLAN.C.x / 14;
+      S.modou.y = PLAN.C.y / 8;
+      note(220,0.8,'sine',0.2,0,BUS_EFF,165); flash('La nuit tombe : Modou rentre au foyer.', 2000);
+    }
     else { note(392,0.7,'sine',0.2,0,BUS_EFF,523); flash('Chantier ouvert.', 2000); }
   }
   if (voileNuit) voileNuit.style.opacity = (0.94 * S.nuit).toFixed(3);
