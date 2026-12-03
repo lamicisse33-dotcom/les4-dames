@@ -3396,7 +3396,6 @@ function dureeEstimee(txt){
 function parler(texte, profil, avant){
   if (!texte) return;
   FILE_VOIX.push({ t:texte, p:profil, f:avant });
-  if (FILE_VOIX.length > 6) FILE_VOIX.splice(0, FILE_VOIX.length - 6);
   pomperLaFile();
 }
 
@@ -3472,7 +3471,6 @@ function couperLeDialogue(){ couperLaParole(); }
 /* la dernière réclamation : elle dit son besoin et annonce qu'elle partira */
 function dernierAppel(i){
   var D = DAMES[i];
-  couperLeDialogue();
   parleDame(i, D.dernier);
   flash(D.nom + ' : « ' + D.dernier + ' »', 3200);
   sonAppel();
@@ -3489,43 +3487,50 @@ function dernierAppel(i){
   noter(S.jour, D.nom + ' r\u00e9clame une derni\u00e8re fois.');
 }
 
+var DIALOGUES_DAMES = [
+  [
+    { appel:'Modou, tu as encore oublié mes médicaments.', modou:'J’ai oublié ? Même mon portefeuille a besoin de médicaments !', suite:'Tes jambes, elles, n’oublient jamais le chemin du chantier.', fin:'Mon portefeuille va finir par demander le divorce.' },
+    { appel:'Modou, j’ai besoin de mes médicaments.', modou:'Je cours tellement que c’est moi qui vais en avoir besoin !', suite:'Alors assieds-toi deux minutes et écoute-moi.', fin:'Deux minutes ? Avec quatre dames, c’est déjà un luxe.' }
+  ],
+  [
+    { appel:'Modou, tu m’avais promis des fleurs.', modou:'J’en ai vu une belle… mais le vendeur m’a donné son prix !', suite:'Je voulais une fleur, pas tout le jardin.', fin:'D’accord. Une fleur… et je garde le reçu ?' },
+    { appel:'Modou, tu ne me vois plus !', modou:'Je te vois très bien. C’est mon budget qui ne voit plus clair.', suite:'Une petite attention ne ruine personne.', fin:'Tu dis ça parce que tu ne tiens pas mon carnet de comptes.' }
+  ],
+  [
+    { appel:'Modou, viens un peu au calme avec moi.', modou:'Au calme ? Je cherche encore où on l’a rangé !', suite:'Pose tes soucis cinq minutes. Je vais prier pour nous.', fin:'Prie aussi pour mes chaussures : elles font tout le travail.' },
+    { appel:'Modou, tu as besoin de souffler.', modou:'Je souffle déjà en courant d’une maison à l’autre !', suite:'Alors reste ici un instant, sans regarder l’heure.', fin:'Sans regarder l’heure ? C’est sûrement ça, le vrai miracle.' }
+  ],
+  [
+    { appel:'Modou, parlons un peu de l’argent de la maison.', modou:'Je savais que cette conversation allait me trouver.', suite:'Tu avais dit que tu ferais de moi une princesse.', fin:'Oui, mais le royaume attend encore la prochaine paye.' },
+    { appel:'Modou, mon argent devait arriver aujourd’hui.', modou:'Il est en route. Il marche à pied, comme moi.', suite:'Dis-lui de prendre un taxi, alors !', fin:'Même l’argent veut économiser chez nous.' }
+  ]
+];
+function choisirDialogueDame(i){
+  var choix = DIALOGUES_DAMES[i] || DIALOGUES_DAMES[0];
+  return choix[Math.floor(Math.random() * choix.length)];
+}
 function lancerLeDialogue(i){
-  var D = DAMES[i];
+  var D = DAMES[i], replique = choisirDialogueDame(i);
   if (damesEl[i]){
     damesEl[i].classList.add('appel');
     setTimeout(function(){ if (damesEl[i]) damesEl[i].classList.remove('appel'); }, 2400);
   }
-  /* La scène en quatre répliques se joue une fois par partie. Ensuite la
-     Dame dit seulement ce qu'elle veut : on ne refait pas le sketch. */
   if (S.vu.dialogueComplet){
-    parleDame(i, D.suite, function(){
+    parleDame(i, replique.suite, function(){
       if (!S || !S.enCours) return;
-      flash(D.nom + ' : \u00ab ' + D.suite + ' \u00bb', 2600);
+      flash(D.nom + ' : « ' + replique.suite + ' »', 2600);
     });
     return;
   }
   S.vu.dialogueComplet = true;
-
-  // 1 — elle l'appelle
-  parleDame(i, 'Modou !', function(){
-    flash(D.nom + ' appelle Modou\u2026', 1600);
-  });
-
-  // 2 — il râle, seulement quand elle a fini
-  parler('Qu\u2019est-ce qu\u2019il y a encore, oh oh oh !', VOIX_MODOU, function(){
-    modouDit('Qu\u2019est-ce qu\u2019il y a encore, oh oh oh !', 2400, true);
-  });
-
-  // 3 — elle termine sa phrase
-  parleDame(i, D.suite, function(){
+  // Chaque réplique entre dans la même file : chacun attend que l'autre ait fini.
+  parleDame(i, replique.appel, function(){ flash(D.nom + ' appelle Modou…', 1600); });
+  parler(replique.modou, VOIX_MODOU_DROLE, function(){ modouDit(replique.modou, 3000, true); });
+  parleDame(i, replique.suite, function(){
     if (!S || !S.enCours) return;
-    flash(D.nom + ' : « ' + D.suite + ' »', 2800);
+    flash(D.nom + ' : « ' + replique.suite + ' »', 2800);
   });
-
-  // 4 — il repart en soufflant
-  parler('Encore un autre probl\u00e8me\u2026', VOIX_MODOU, function(){
-    modouDit('Encore un autre probl\u00e8me\u2026', 2200, true);
-  });
+  parler(replique.fin, VOIX_MODOU_DROLE, function(){ modouDit(replique.fin, 3000, true); });
 }
 
 /* ---------- CE QUE MODOU SE DIT QUAND PERSONNE NE PARLE ---------- */
@@ -3536,7 +3541,9 @@ var PENSEES_DUR = [
   'Mes jambes ne me suivent plus.',
   'Chaque jour, tout co\u00fbte plus cher\u2026',
   'C\u2019est quel genre de vie \u00e7a\u2026 oh Allah.',
-  'Quatre femmes\u2026 et un seul dos.'
+  'Quatre femmes\u2026 et un seul dos.',
+  'Pourquoi mes parents m\u2019ont laiss\u00e9 prendre quatre \u00e9pouses ? Ils m\u2019ont l\u00e9gu\u00e9 un marathon ?',
+  'Mes parents ont dit : « Tu seras un homme heureux. » Ils ont oubli\u00e9 de parler du budget.'
 ];
 var PENSEES_COURAGE = [
   'Non. Modou ne plie pas.',
@@ -4516,7 +4523,7 @@ function nouvelleSemaine(){
             ' %, ta paye de ' + String(hy).replace('.', ',') + ' %.';
   if (semaineDuMois() !== 1){                      // la semaine 1 s'ouvre avec le nouveau mois
     flash('UNE SEMAINE TENUE ! BRAVO !', 2600);
-    voixDuJeu('semaine');
+    parler('Une semaine tenue ! Bravo !', VOIX_MODOU_DROLE);
     setTimeout(function(){ if (S && S.enCours && !S.chapitre) flash(txt, 2600); }, 2700);
   }
   noter(S.jour, txt);
@@ -4918,7 +4925,6 @@ function commencerExode(i){
   var bulle = damesEl[i].querySelector('.cri');
   if (bulle) bulle.textContent = 'Je m\u2019en vais…';
   sonDebout();
-  couperLeDialogue();
   parleDame(i, 'Modou, je m\u2019en vais.', function(){
     flash(D.nom + ' s\u2019en va. Rattrape-la avant la sortie !', 3000);
   });
